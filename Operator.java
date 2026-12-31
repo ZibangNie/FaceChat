@@ -1,14 +1,23 @@
-import javax.swing.text.html.HTMLDocument;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedList;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.Scanner;
 
 public class Operator {
     private User user;
     private Tree allAccountsTree;
 
+    private final Scanner sc;
+
     public Operator(User user, Tree allAccountsTree) {
+        this(user, allAccountsTree, new Scanner(System.in));
+    }
+
+    Operator(User user, Tree allAccountsTree, Scanner input) {
+        this.sc = input;
         this.user = user;
         this.allAccountsTree = allAccountsTree;
     }
@@ -19,14 +28,13 @@ public class Operator {
             System.out.println("===========Welcome to Main Page===========");
             System.out.println("1.Information");
             System.out.println("2.Friends");
-            System.out.println("3.Posts");
+            System.out.println("3.Posts (unavailable)");
             System.out.println("4.Log out");
             backFlag = processMain();
         }
     }
 
     private boolean processMain() {
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please choose an option");
         String choice = sc.next();
         switch (choice) {
@@ -38,6 +46,8 @@ public class Operator {
                 break;
             case "3":
                 showPostPrompt();
+                break;
+            case "4":
                 return true;
             default:
                 System.out.println("The input is invalid,please re-enter it.");
@@ -53,8 +63,8 @@ public class Operator {
         System.out.println("Your work:" + user.getWorkPlace());
         System.out.println("===============================================");
         System.out.println("Do you want to make some changes? yes/no");
-        Scanner sc = new Scanner(System.in);
-        if (sc.next().equalsIgnoreCase("yes")) {
+        String answer = sc.next();
+        if (answer.equalsIgnoreCase("yes")) {
             System.out.println("===========Welcome to Modify Page===========");
             OUT:
             while (true) {
@@ -85,12 +95,12 @@ public class Operator {
                     case "3":
                         System.out.println("Please enter your new work:");
                         String work = sc.next();
-                        user.setName(work);
+                        user.setWorkPlace(work);
                         break;
                     case "4":
                         System.out.println("Please enter your new hometown:");
                         String hometown = sc.next();
-                        user.setName(hometown);
+                        user.setHometown(hometown);
                         break;
                     case "5":
                         break OUT;
@@ -99,7 +109,7 @@ public class Operator {
                 }
             }
 
-        } else if (sc.next().equalsIgnoreCase("no")) {
+        } else if (answer.equalsIgnoreCase("no")) {
 
         } else {
             System.out.println("Something invalid");
@@ -119,8 +129,6 @@ public class Operator {
     }
 
     public boolean processFriends(Tree tree, User me) {
-        FriendOptions fo = new FriendOptions();
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please choose an option:");
         String choice = sc.next();
         switch (choice) {
@@ -129,13 +137,13 @@ public class Operator {
                 break;
             case "2":
                 System.out.println("Please enter the account you want to find");
-                int accountNumber = sc.nextInt();
+                int accountNumber = optimizedNextInt();
                 TreeNode nodeToSearch;
                 nodeToSearch = tree.findInTree(accountNumber);
                 if (nodeToSearch == null) {
                     System.out.println("Sorry, we cannot find this account.");
                 } else {
-                    fo.showThisPersonInformation(nodeToSearch);
+                    nodeToSearch.printInfo();
                 }
                 break;
             case "3":
@@ -148,34 +156,34 @@ public class Operator {
         }
         return false;
     }
-    public void showFriendRecommendations(User me){
-        boolean backFlag = false;
-        while (!backFlag) {
-        TreeNode p = me.getMyFriends().getRoot();
-        if (p!=null){
-            me.getMyFriends().showTreeInOrder(p.getLeft());
-            showStrangers(p.getUser(),me);
-            me.getMyFriends().showTreeInOrder(p.getRight());
-        }
-        System.out.println();
-        System.out.println("1.Add a stranger");
-        System.out.println("2.Back");
-            backFlag = processFriendRecommendations(allAccountsTree,me.getMyFriends());
-        }
+    private static void inOrder(TreeNode node, Consumer<TreeNode> visit) {
+        if (node == null) return;
+        inOrder(node.getLeft(), visit);
+        visit.accept(node);
+        inOrder(node.getRight(), visit);
     }
-    public void showStrangers(User myFriend,User me){
-        TreeNode p = myFriend.getMyFriends().getRoot();
-        if (p!=null){
-            myFriend.getMyFriends().showTreeInOrder(p.getLeft());
-            if (me.getMyFriends().findInTree(p.getUser().getAccountNumber()) == null){
-                p.printInfo();
-            }
-            myFriend.getMyFriends().showTreeInOrder(p.getRight());
-        }
+
+    public void showFriendRecommendations(User me) {
+        do {
+            TreeMap<Integer, TreeNode> suggestions = new TreeMap<>();
+            Tree contacts = me.getMyFriends();
+            inOrder(contacts.getRoot(), friend -> {
+                if (friend.getUser().getAccountNumber() == me.getAccountNumber()) return;
+                inOrder(friend.getUser().getMyFriends().getRoot(), candidate -> {
+                    int number = candidate.getUser().getAccountNumber();
+                    if (number != me.getAccountNumber() && contacts.findInTree(number) == null) {
+                        suggestions.putIfAbsent(number, candidate);
+                    }
+                });
+            });
+            if (suggestions.isEmpty()) System.out.println("No new suggestions.");
+            suggestions.values().forEach(TreeNode::printInfo);
+            System.out.println("1.Add a stranger");
+            System.out.println("2.Back");
+        } while (!processFriendRecommendations(allAccountsTree, me.getMyFriends()));
     }
 
     public boolean processFriendRecommendations(Tree users,Tree myFriends){
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please choose an option:");
         String choice = sc.next();
         switch (choice){
@@ -195,7 +203,7 @@ public class Operator {
                             System.out.println("Successfully added!");
                             return true;
                         }
-                    }catch(Exception exception) {
+                    }catch(NumberFormatException exception) {
                         System.out.println("The input is invalid,please re-enter it.");
                         continue;
                     }
@@ -219,7 +227,6 @@ public class Operator {
     }
 
     public boolean processFriendsDisplay(Tree users,Tree myFriends) {
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please enter an option:");
         String choice = sc.next();
         switch (choice) {
@@ -257,7 +264,6 @@ public class Operator {
         System.out.println("If you want to make an operation in one of them, please enter the account number.");
         System.out.println("If you want to get back to the previous page, please enter 'back'.");
         System.out.println("Please enter:");
-        Scanner sc = new Scanner(System.in);
         boolean flag = false;
         while (!flag) {
             String input = sc.next();
@@ -275,7 +281,7 @@ public class Operator {
                     while (!backFlag) {
                         nodeToFind.printInfo();
                         System.out.println("1.Show his or her friends");
-                        System.out.println("2.Show his or her posts");
+                        System.out.println("2.Show posts (unavailable)");
                         System.out.println("3.Delete him or her");
                         System.out.println("4.Back");
                         backFlag = processAFriend(users,myFriends.getRoot(), nodeToFind);
@@ -283,7 +289,7 @@ public class Operator {
                     return false;
                 }
 
-            } catch (Exception exception) {
+            } catch (NumberFormatException exception) {
                 System.out.println("The input is invalid,please re-enter it.");
                 continue;
             }
@@ -292,7 +298,6 @@ public class Operator {
     }
 
     public boolean processAFriend(Tree users,TreeNode me, TreeNode friend) {
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please enter an option:");
         String choice = sc.next();
         switch (choice) {
@@ -310,6 +315,7 @@ public class Operator {
                 }
                 break;
             case "2":
+                System.out.println("Posts are not implemented.");
                 break;
             case "3":
                 deleteAFriend(me.getUser(), friend.getUser());
@@ -320,7 +326,6 @@ public class Operator {
         return false;
     }
     public boolean processFriendsOrStrangers(Tree users,Tree myFriends){
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please choose an option");
         String choice = sc.next();
         switch (choice){
@@ -340,13 +345,14 @@ public class Operator {
                             while (!backFlag) {
                                 nodeToFind.printInfo();
                                 System.out.println("1.Show his or her friends");
-                                System.out.println("2.Show his or her posts");
+                                System.out.println("2.Show posts (unavailable)");
                                 System.out.println("3.Delete him or her");
                                 System.out.println("4.Back");
                                 backFlag = processAFriend(users,myFriends.getRoot(), nodeToFind);
                             }
+                            return false;
                         }
-                    } catch (Exception exception) {
+                    } catch (NumberFormatException exception) {
                         System.out.println("The input is invalid,please re-enter it.");
                         continue;
                     }
@@ -368,7 +374,7 @@ public class Operator {
                             System.out.println("Successfully added!");
                             return false;
                         }
-                    }catch(Exception exception) {
+                    }catch(NumberFormatException exception) {
                         System.out.println("The input is invalid,please re-enter it.");
                         continue;
                     }
@@ -386,6 +392,10 @@ public class Operator {
         stranger.getMyFriends().addToTree(myNode);
     }
     public void deleteAFriend(User me, User friend) {
+        if (me.getAccountNumber() == friend.getAccountNumber()) {
+            System.out.println("You cannot remove your own contact entry.");
+            return;
+        }
         me.getMyFriends().deleteFromTree(friend.getAccountNumber());
         friend.getMyFriends().deleteFromTree(me.getAccountNumber());
     }
@@ -393,10 +403,7 @@ public class Operator {
         boolean backFlag = false;
         while (!backFlag) {
             System.out.println("===========Welcome to Post Page===========");
-            System.out.println("1.Posts Community");
-            System.out.println("2.Write a new post");
-            System.out.println("3.My Posts");
-            System.out.println("4.Liked Posts");
+            System.out.println("Posts are not implemented. Choose 5 to go back.");
             System.out.println("5.Back");
             backFlag = processPostPrompt();
         }
@@ -404,28 +411,8 @@ public class Operator {
     }
 
     private boolean processPostPrompt() {
-        System.out.println("Please enter the letter of desired operation:");
-        Scanner sc = new Scanner(System.in);
-        String option = sc.next();
-        switch (option) {
-            case "1":
-                break;
-            case "2":
-
-                break;
-            case "3":
-                break;
-            case "4":
-                break;
-            case "5":
-                return true;
-            default:
-                System.out.println("Please enter the correct number");
-                break;
-        }
-        return false;
+        return sc.next().equals("5");
     }
-
 
     public void showSearchInterface(Tree users,TreeNode me,Tree friends) {
         boolean backFlag = false;
@@ -440,7 +427,6 @@ public class Operator {
     }
     public boolean processOfSearch(Tree users,TreeNode me,Tree friends){//这是search的程序
         System.out.println("Please enter your option:");
-        Scanner sc=new Scanner(System.in);
         String option=sc.next();
         switch (option){
             case "1":
@@ -459,17 +445,15 @@ public class Operator {
                 return false;
             case "3":
                 String field;
-                Scanner scanner=new Scanner(System.in);
                 System.out.println("Please enter the field:");
-                field=scanner.next();
+                field=sc.next();
                 if(field.equals("gender")){
                     System.out.println("All friends with the same gender:");
                     HashSet<TreeNode> hashSet=new HashSet<>();
                     hashSet=sameGender(me,friends);
-                    System.out.println(hashSet);
+                    hashSet.forEach(TreeNode::printInfo);
                     System.out.println("Enter the account number that you want to operate,enter -1 to go back");
-                    Scanner sc1=new Scanner(System.in);
-                    int inputNumber=sc1.nextInt();
+                    int inputNumber=optimizedNextInt();
                     if(inputNumber==-1){
                         return false;
                     }
@@ -485,10 +469,9 @@ public class Operator {
                     System.out.println("All friends with the same hometown:");
                     HashSet<TreeNode> hashSet=new HashSet<>();
                     hashSet=sameHomeTown(me,friends);
-                    System.out.println(hashSet);
+                    hashSet.forEach(TreeNode::printInfo);
                     System.out.println("Enter the account number that you want to operate,enter -1 to go back");
-                    Scanner sc1=new Scanner(System.in);
-                    int inputNumber=sc1.nextInt();
+                    int inputNumber=optimizedNextInt();
                     if(inputNumber==-1){
                         return false;
                     }
@@ -504,10 +487,9 @@ public class Operator {
                     System.out.println("All friends with the same workplace:");
                     HashSet<TreeNode> hashSet=new HashSet<>();
                     hashSet=sameWorkPlace(me,friends);
-                    System.out.println(hashSet);
+                    hashSet.forEach(TreeNode::printInfo);
                     System.out.println("Enter the account number that you want to operate,enter -1 to go back");
-                    Scanner sc1=new Scanner(System.in);
-                    int inputNumber=sc1.nextInt();
+                    int inputNumber=optimizedNextInt();
                     if(inputNumber==-1){
                         return false;
                     }
@@ -525,44 +507,26 @@ public class Operator {
                 }
 
     }
-    public HashSet<TreeNode> sameHomeTown(TreeNode me,Tree tree){
-        HashSet<TreeNode> allFind=new HashSet<>();
-        TreeNode toFind=tree.getRoot();
-        if (toFind!=null){
-            sameHomeTown(toFind.getLeft(),tree);
-            if(toFind.getUser().getHometown().equals(me.getUser().getHometown())){
-                allFind.add(toFind);
-            }
-            sameHomeTown(toFind.getRight(),tree);
-        }
-        return allFind;
-    }
-    public HashSet<TreeNode> sameWorkPlace(TreeNode me,Tree tree){
-        HashSet<TreeNode> allFind=new HashSet<>();
-        TreeNode toFind=tree.getRoot();
-        if (toFind!=null){
-            sameWorkPlace(toFind.getLeft(),tree);
-            if(toFind.getUser().getWorkPlace().equals(me.getUser().getWorkPlace())){
-                allFind.add(toFind);
-            }
-            sameWorkPlace(toFind.getRight(),tree);
-        }
-        return allFind;
+    private HashSet<TreeNode> matching(Tree tree, Predicate<User> matches) {
+        HashSet<TreeNode> result = new LinkedHashSet<>();
+        inOrder(tree.getRoot(), node -> {
+            if (matches.test(node.getUser())) result.add(node);
+        });
+        return result;
     }
 
-
-    public HashSet<TreeNode> sameGender(TreeNode me,Tree tree){
-        HashSet<TreeNode> allFind=new HashSet<>();
-        TreeNode toFind=tree.getRoot();
-        if (toFind!=null){
-            sameGender(toFind.getLeft(),tree);
-            if(toFind.getUser().getGender()==me.getUser().getGender()){
-                allFind.add(toFind);
-            }
-            sameGender(toFind.getRight(),tree);
-        }
-        return allFind;
+    public HashSet<TreeNode> sameHomeTown(TreeNode me, Tree tree) {
+        return matching(tree, u -> u.getHometown().equalsIgnoreCase(me.getUser().getHometown()));
     }
+
+    public HashSet<TreeNode> sameWorkPlace(TreeNode me, Tree tree) {
+        return matching(tree, u -> u.getWorkPlace().equalsIgnoreCase(me.getUser().getWorkPlace()));
+    }
+
+    public HashSet<TreeNode> sameGender(TreeNode me, Tree tree) {
+        return matching(tree, u -> u.getGender() == me.getUser().getGender());
+    }
+
     public void showCommonInterfaceAfterSearch(TreeNode person,TreeNode me,Tree users,Tree friends){
         System.out.println("This person can be found, please enter your option:");
         boolean backFlag=false;
@@ -576,7 +540,6 @@ public class Operator {
         }
     }
     public boolean commonOperatorAfterSearch(TreeNode person,TreeNode me,Tree users,Tree friends){
-        Scanner sc=new Scanner(System.in);
         String option=sc.next();
         switch (option){
             case "1":
@@ -613,7 +576,6 @@ public class Operator {
             System.out.println("3.Show the user's mutual friends with you");
             System.out.println("4.Add the user to be your friend");
             System.out.println("5.back");
-            Scanner sc=new Scanner(System.in);
             String option= sc.next();
             switch (option){
                 case "1":
@@ -658,28 +620,20 @@ public class Operator {
     }
 
     public void showMutualFriends(User me, User myFriend) {
-        TreeNode p = me.getMyFriends().getRoot();
-        if (p != null) {
-            me.getMyFriends().showTreeInOrder(p.getLeft());
-            if (myFriend.getMyFriends().findInTree(p.getUser().getAccountNumber()) != null) {
-                p.printInfo();
+        inOrder(me.getMyFriends().getRoot(), node -> {
+            int number = node.getUser().getAccountNumber();
+            if (number != me.getAccountNumber() && number != myFriend.getAccountNumber()
+                    && myFriend.getMyFriends().findInTree(number) != null) {
+                node.printInfo();
             }
-            me.getMyFriends().showTreeInOrder(p.getRight());
-        }
-
+        });
     }
 
-
-    public static int optimizedNextInt() {
-        Scanner sc = new Scanner(System.in);
-        int num;
-        try {
-            num = sc.nextInt();
-        } catch (Exception exception) {
-            System.out.println("please input an integer:");
-            //using recursion until user put in an integer
-            return optimizedNextInt();
+    private int optimizedNextInt() {
+        while (!sc.hasNextInt()) {
+            sc.next();
+            System.out.println("Please enter an integer:");
         }
-        return num;
+        return sc.nextInt();
     }
 }

@@ -3,6 +3,7 @@ import java.util.*;
 public class Tester {
 
     private Tree allAccountsTree;
+    private final Scanner sc = new Scanner(System.in);
 
     public Tester() {
         this.allAccountsTree = new Tree();
@@ -28,7 +29,6 @@ public class Tester {
     public boolean processWelcome() {
         System.out.println();
         System.out.println("Please enter the letter of desired operation:");
-        Scanner sc = new Scanner(System.in);
         String option = sc.next();
         switch (option) {
             case "a":
@@ -45,7 +45,7 @@ public class Tester {
                     System.out.println("Failed login in!");
                 } else {
                     System.out.println("Successfully login in!");
-                    Operator op = new Operator(b, allAccountsTree);
+                    Operator op = new Operator(b, allAccountsTree, sc);
                     op.showMainPage();
 //                    showUserInformation(b);
 
@@ -86,7 +86,6 @@ public class Tester {
 //    }
     private User register() {
         System.out.println("============Welcome to the register page============");
-        Scanner sc = new Scanner(System.in);
         System.out.println("Please enter your ID(nickname):");
         String ID = sc.next();
         System.out.println("Please enter your name(real name):");
@@ -95,9 +94,9 @@ public class Tester {
         OUT:
         while (true) {
             System.out.println("Please enter your password(Only numbers allowed):");
-            int code1 = sc.nextInt();
+            int code1 = optimizedNextInt();
             System.out.println("Please confirm your password:");
-            int code2 = sc.nextInt();
+            int code2 = optimizedNextInt();
             if (code1 == code2) {
                 code = code1;
                 break OUT;
@@ -120,6 +119,7 @@ public class Tester {
         System.out.println("Please enter your hometown:");
         String hometown = sc.next();
         System.out.println("Please enter your work place:");
+        sc.nextLine(); // consume the remainder of the hometown line
         String workPlace = sc.nextLine();
         int accountNumber = getAccountNumbers(allAccountsTree);
         User a = new User(ID,code,accountNumber,name,gender,hometown,workPlace);
@@ -158,7 +158,6 @@ public class Tester {
 
     private User login(Tree accounts) {
         System.out.println("============Welcome to the login page============");
-        Scanner sc = new Scanner(System.in);
         if (accounts.isTreeEmpty()) {
             System.out.println("There's no account in the system,please register first!");
             return null;
@@ -175,7 +174,7 @@ public class Tester {
                     while (count < 3) {
                         System.out.println("Please enter your password:\n" +
                                 "(if there is more than three times wrong, please login again!)");
-                        int code = sc.nextInt();
+                        int code = optimizedNextInt();
                         if (code == a.getPassword()) {
                             return a;
                         } else {
@@ -202,21 +201,11 @@ public class Tester {
     }
 
 
-    /**
-     * an optimized method for continue input until an integer is entered
-     *
-     * @return the input integer
-     */
-    public static int optimizedNextInt() {
-        Scanner sc = new Scanner(System.in);
-        int num;
-        try {
-            num = sc.nextInt();
-        } catch (Exception exception) {
-            System.out.println("please input an integer:");
-            //using recursion until user put in an integer
-            return optimizedNextInt();
+    private int optimizedNextInt() {
+        while (!sc.hasNextInt()) {
+            sc.next();
+            System.out.println("Please enter an integer:");
         }
-        return num;
+        return sc.nextInt();
     }
 }

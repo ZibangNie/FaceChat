@@ -136,7 +136,8 @@ public class Tree {
                 current = current.getRight();
             }
 
-            toDelete.getUser().setID(current.getUser().getID());/////为什么是ID
+            // Nodes in different contact trees can share a User. Move the entire reference.
+            toDelete.setUser(current.getUser());
 
             if (previous == null)
                 toDelete.setLeft(current.getLeft());
@@ -155,13 +156,9 @@ public class Tree {
     }
 
     public int getTreeSize(Tree aTree, TreeNode theRootOfaTree) {
-        int num = 0;
-        if (theRootOfaTree != null) {
-            getTreeSize(aTree, theRootOfaTree.getLeft());
-            num++;
-            getTreeSize(aTree, theRootOfaTree.getRight());
-        }
-        return num;
+        if (theRootOfaTree == null) return 0;
+        return 1 + getTreeSize(aTree, theRootOfaTree.getLeft())
+                 + getTreeSize(aTree, theRootOfaTree.getRight());
     }
 
 
